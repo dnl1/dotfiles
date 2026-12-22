@@ -15,7 +15,7 @@ import { analyzeTask } from "../vendor/pi-auto-model/src/task/local-analyzer.ts"
 const model: Model<Api> = {
   id: "stateful-fixture", name: "Stateful fixture", provider: "claude-bridge", api: "claude-bridge",
   baseUrl: "https://example.invalid", reasoning: false, input: ["text"],
-  contextWindow: 10000, maxTokens: 1000,
+  contextWindow: 200000, maxTokens: 32000,
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 };
 const toolCall: AssistantMessage["content"][number] = {
