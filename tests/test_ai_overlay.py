@@ -241,6 +241,8 @@ print('cp "$FAKE_HERDR" "$HOME/.local/bin/herdr"; chmod +x "$HOME/.local/bin/her
         (self.ai / "rex/themes").mkdir(parents=True)
         (self.ai / "rex/init.lua").write_text("-- test\n")
         (self.ai / "rex/themes/catppuccin-mocha.conf").write_text("palette = 0=#000000\n")
+        (self.ai / "shell").mkdir()
+        (self.ai / "shell/herdr.zsh").write_text("# herdr guard\n")
         self.env.update(FAKE_CALLS=str(self.home / "calls"))
         fake = self.home / "rex-source"
         self.stub(fake, '''import os, sys
@@ -273,6 +275,7 @@ print('cp "$FAKE_REX" "$HOME/.local/bin/rex"; chmod +x "$HOME/.local/bin/rex"; e
         for path in (".config/rex/init.lua", ".config/rex/themes/catppuccin-mocha.conf"):
             self.assertTrue((self.home / path).is_symlink(), path)
         self.assertFalse((self.home / ".config/rex/hosts.lua").exists())
+        self.assertEqual((self.home / ".config/zsh/devenv.d/herdr.zsh").read_text(), "# herdr guard\n")
 
     def test_private_rex_hosts_are_linked_beside_the_config(self):
         self.setup_rex()

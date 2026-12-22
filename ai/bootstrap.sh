@@ -843,6 +843,10 @@ fi
 for theme in "$AI_DIR"/rex/themes/*.conf; do
   link_config "$theme" "$HOME/.config/rex/themes/${theme##*/}"
 done
+# herdr typed in a Rex terminal may start the herdr server; this drop-in keeps
+# that terminal's REX_* out of the server and so out of every herdr pane.
+mkdir -p "$HOME/.config/zsh/devenv.d"
+install -m 0644 "$AI_DIR/shell/herdr.zsh" "$HOME/.config/zsh/devenv.d/herdr.zsh"
 if [ -x "$REX" ]; then
   if "$REX" terminfo setup >/dev/null 2>&1; then
     ok "xterm-rex terminfo and its ssh guard in place"
