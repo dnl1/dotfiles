@@ -237,6 +237,64 @@ print('cp "$FAKE_HERDR" "$HOME/.local/bin/herdr"; chmod +x "$HOME/.local/bin/her
         for agent in ("pi", "claude", "opencode"):
             self.assertIn("integration install " + agent, calls)
 
+    def setup_rex(self, present=True):
+        (self.ai / "rex/themes").mkdir(parents=True)
+        (self.ai / "rex/init.lua").write_text("-- test\n")
+        (self.ai / "rex/themes/catppuccin-mocha.conf").write_text("palette = 0=#000000\n")
+        self.env.update(FAKE_CALLS=str(self.home / "calls"))
+        fake = self.home / "rex-source"
+        self.stub(fake, '''import os, sys
+with open(os.environ["FAKE_CALLS"], "a") as log:
+    log.write("rex " + " ".join(sys.argv[1:]) + "\\n")
+if sys.argv[1:] == ["version"]:
+    print("rex 1.0.1")
+''')
+        self.env["FAKE_REX"] = str(fake)
+        self.stub(self.bin / "curl", '''import os
+with open(os.environ["FAKE_CALLS"], "a") as log:
+    log.write("download\\n")
+print('cp "$FAKE_REX" "$HOME/.local/bin/rex"; chmod +x "$HOME/.local/bin/rex"; echo "args: $*" >> "$FAKE_CALLS"')
+''')
+        if present:
+            shutil.copy2(fake, self.home / ".local/bin/rex")
+
+    def rex_stage(self, os_name):
+        link_config = HERDR[HERDR.index("link_config() {"):HERDR.index('HERDR="$(command -v herdr')]
+        stage = BOOTSTRAP.split('step "Rex"\n', 1)[1].split("# ── ai-jail", 1)[0]
+        self.shell(f'step() {{ :; }}; OS={os_name}\n' + link_config + stage)
+        return (self.home / "calls").read_text()
+
+    def test_existing_rex_links_its_config_and_sets_up_agents(self):
+        self.setup_rex()
+        calls = self.rex_stage("Linux")
+        self.assertNotIn("download", calls)
+        self.assertIn("rex terminfo setup", calls)
+        self.assertIn("rex skill setup", calls)
+        for path in (".config/rex/init.lua", ".config/rex/themes/catppuccin-mocha.conf"):
+            self.assertTrue((self.home / path).is_symlink(), path)
+        self.assertFalse((self.home / ".config/rex/hosts.lua").exists())
+
+    def test_private_rex_hosts_are_linked_beside_the_config(self):
+        self.setup_rex()
+        (self.ai / "work/rex").mkdir(parents=True)
+        (self.ai / "work/rex/hosts.lua").write_text("-- private\n")
+        self.rex_stage("Linux")
+        self.assertTrue((self.home / ".config/rex/hosts.lua").is_symlink())
+
+    def test_missing_rex_on_linux_installs_it_for_the_user(self):
+        self.setup_rex(present=False)
+        calls = self.rex_stage("Linux")
+        self.assertIn("download", calls)
+        self.assertIn("args: --user", calls)
+        self.assertIn("rex skill setup", calls)
+
+    def test_missing_rex_on_the_mac_only_warns(self):
+        self.setup_rex(present=False)
+        (self.home / "calls").write_text("")
+        calls = self.rex_stage("Darwin")
+        self.assertNotIn("download", calls)
+        self.assertTrue((self.home / ".config/rex/init.lua").is_symlink())
+
 
 if __name__ == "__main__":
     unittest.main()

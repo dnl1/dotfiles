@@ -811,6 +811,51 @@ if [ "$OS" = Darwin ]; then
   fi
 fi
 
+# ── Rex ───────────────────────────────────────────────────────────────────────
+# Rex (superlogical.com/rex), a terminal and multiplexer, runs beside herdr
+# while it is adopted. The Mac app bundles its own server; Linux has the server
+# only, which `install.sh --user` puts in ~/.local/bin and runs as a systemd
+# user service, so Rex for Mac reaches WSL over SSH. rex/init.lua and its
+# themes are SYMLINKED like herdr's config; a server picks edits up with
+# `rex config reload`, run on its own machine. `rex terminfo setup` installs
+# the xterm-rex entry and its ssh guard; `rex skill setup` gives Claude, Codex,
+# OpenCode and pi the Rex skill, and Claude and Codex its session hook (Codex
+# asks once, in /hooks). Pi reports its status and session to Rex itself.
+
+step "Rex"
+REX="$(command -v rex || echo "$HOME/.local/bin/rex")"
+if [ -x "$REX" ]; then
+  skip "rex present ($("$REX" version 2>/dev/null | head -1))"
+elif [ "$OS" = Darwin ]; then
+  warn "Rex not installed — get the app from https://www.superlogical.com/rex/download"
+elif curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh -s -- --user >/dev/null; then
+  REX="$HOME/.local/bin/rex"
+  ok "installed $("$REX" version 2>/dev/null | head -1) to ~/.local/bin, its server as a systemd user service"
+else
+  warn "Rex not installed — run: curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh -s -- --user"
+fi
+link_config "$AI_DIR/rex/init.lua" "$HOME/.config/rex/init.lua"
+# Hosts name accounts and tailnet addresses, so they live in work/ (never
+# published); init.lua loads them from beside itself when they are there.
+if [ -f "$AI_DIR/work/rex/hosts.lua" ]; then
+  link_config "$AI_DIR/work/rex/hosts.lua" "$HOME/.config/rex/hosts.lua"
+fi
+for theme in "$AI_DIR"/rex/themes/*.conf; do
+  link_config "$theme" "$HOME/.config/rex/themes/${theme##*/}"
+done
+if [ -x "$REX" ]; then
+  if "$REX" terminfo setup >/dev/null 2>&1; then
+    ok "xterm-rex terminfo and its ssh guard in place"
+  else
+    warn "rex terminfo setup failed — run it by hand to see why"
+  fi
+  if "$REX" skill setup >/dev/null 2>&1; then
+    ok "Rex skill and session hooks set up for the agents found"
+  else
+    warn "rex skill setup failed — run it by hand to see why"
+  fi
+fi
+
 # ── ai-jail ───────────────────────────────────────────────────────────────────
 # Launch with `ai-jail claude`. ~/.ai-jail is rendered from ai-jail/<OS>.toml
 # unless its first line no longer carries the ai-jail-managed marker.
