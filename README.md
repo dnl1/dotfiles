@@ -311,6 +311,42 @@ closed sleeps and drops mosh sessions; Moshi wakes it when reconnecting, and
 
 ## WSL utilities
 
+### WSL MTU guard
+
+WSL NAT can copy a Windows VPN's smaller MTU to `eth0` after a network
+change, overwriting a fix made at boot. Tailscale 1.104.6 repairs this only
+at startup; [upstream PR #21767](https://github.com/tailscale/tailscale/pull/21767)
+tracks repair after resets. The WSL 2.7.8 behavior is in
+[`NatNetworking::UpdateMtu`](https://github.com/microsoft/WSL/blob/95669d3868675a09e4e2bd8972462b71120f902d/src/windows/common/NatNetworking.cpp#L486-L505).
+
+On WSL with systemd, install the event-driven guard:
+
+```bash
+sudo ~/.dotfiles/wsl/install-mtu-guard.sh
+systemctl status wsl-mtu-guard.service
+journalctl -u wsl-mtu-guard.service
+```
+
+It raises `eth0` to 1360 when its MTU is lower and the IPv4 outbound route
+uses `eth0`. Larger MTUs stay unchanged. It watches Linux link and route
+events without polling. The installer copies root-owned code outside the
+home directory and starts only the guard; Herdr, Tailscale and WSL keep running.
+It does not change NAT mode, VPN settings or `/etc/wsl.conf`.
+
+The regression test uses an isolated Linux network namespace:
+
+```bash
+python3 -m unittest discover -s tests -p test_wsl_mtu_guard.py -v
+```
+
+To remove the guard after verifying an upstream fix:
+
+```bash
+sudo systemctl disable --now wsl-mtu-guard.service
+sudo rm /etc/systemd/system/wsl-mtu-guard.service /usr/local/libexec/wsl-mtu-guard
+sudo systemctl daemon-reload
+```
+
 ### fix-dns.sh
 
 Runs automatically on every interactive shell start. Checks if `/etc/resolv.conf` has a nameserver and adds one if missing — prevents DNS failures after WSL restarts.

@@ -11,6 +11,13 @@
 # worktree per branch next to it, main/ owning the real .env files). They refuse
 # to run anywhere else rather than create worktrees inside an ordinary checkout.
 
+# Bright, bold text keeps variables readable on dark terminals.
+if (( ${+ZSH_HIGHLIGHT_STYLES} )); then
+  ZSH_HIGHLIGHT_STYLES[assign]='fg=#ffffff,bold'
+  ZSH_HIGHLIGHT_STYLES[default]='fg=#ffffff,bold'
+  ZSH_HIGHLIGHT_STYLES[dollar-double-quoted-argument]='fg=#ffffff,bold'
+fi
+
 # ---------------------------------------------------------------- worktrees
 
 _wt_root() {

@@ -12,6 +12,8 @@ The patch preserves target-compatible reasoning and binds each routed request to
 
 Existing encrypted checkpoints retain their replay validation. Billion-context can change the outgoing history, so an old checkpoint may still produce `expected-pi-replay-mismatch`. Preserve that session and start a new one after restarting Pi. Do not disable replay validation or discard the checkpoint to force an old session through. Pi records system prompt updates, including MCP changes, and legacy replay checks those updates in their original positions.
 
+Successful provider responses are not aborted during router cleanup. Claude Bridge keeps its query open after `toolUse` to receive the tool result; aborting it there causes `Operation aborted` on continuation. Explicit cancellation, request deadlines, first-output timeouts and failed-attempt cleanup still abort the provider.
+
 After applying changes, restart Pi. Existing session files are not rewritten or deleted. If a session still fails replay validation, preserve it and start a new session; never bypass the parity check.
 
 ## Context capacity
@@ -28,7 +30,7 @@ Ponytail is pinned to `0.1.2`. `ai/pi/ponytail.json` sets its default to `off` o
 
 ## Tests
 
-Run the generated package's tests in an isolated HOME without network access or credentials, using Bun 1.3.14, the pinned npm packages and Pi 1.4.0 modules:
+Run the generated package's tests in an isolated HOME without network access or credentials, using Bun 1.3.14, the pinned npm packages and Pi 1.4.0 or 1.5.x modules:
 
 ```sh
 python3 ai/pi/routing-compat/install.py /scratch/agent --host-modules /host/node_modules
@@ -36,7 +38,9 @@ bash /scratch/agent/packages/pi-routing-compat/test/run.sh
 PI_TEST_NPM=/npm python3 -m unittest discover -s tests -p test_pi_sync.py -v
 ```
 
-The suite uses synthetic JSON roundtrips, dummy authentication, intercepted SSE responses and an in-memory SDK session. It needs no `PI_SESSION_FILE`, captured IDs or paid inference. It also tests failover boundaries, cross-provider summaries, package rebuilds, preservation of local settings and package filters.
+The suite uses synthetic JSON roundtrips, dummy authentication, intercepted SSE responses and an in-memory SDK session. It needs no `PI_SESSION_FILE`, captured IDs or paid inference. It also tests failover boundaries, cross-provider summaries, package rebuilds, preservation of local settings and package filters. Node's test runner checks stateful tool-result continuation and cancellation in `test/stream-lifecycle.test.ts` before the Bun suite.
+
+Pi 1.5's `pi-ai` no longer exports TypeBox's `Type`; its extension loader aliases `@earendil-works/pi-ai` to an extension view that adds it. `test/pi-ai-view.ts`, preloaded by `run.sh`, rewrites that import in the package's TypeScript to the same view when the host modules provide it. Pi 1.4 modules need no rewrite.
 
 Three upstream test files remain excluded because they require the separate Context Windows or Skills packages. One Rust-binary execution case is filtered out. These dependencies are not installed by this compatibility package.
 

@@ -8,9 +8,9 @@
 # Deliberately NOT mapped: ~/.aws (the AWS MCPs use the separate read-only
 # credentials in ~/.config/ai-mcp/aws) and the rest of $HOME.
 # codebase-memory-mcp: its index cache and daemon rendezvous are relocated
-# (CBM_CACHE_DIR / CBM_RUNTIME_DIR, see settings.Linux.json) to ~/.local/state/codebase-memory-mcp,
-# mapped read-write below, so jailed and unjailed sessions share one daemon
-# and one index.
+# (CBM_CACHE_DIR / CBM_RUNTIME_DIR, see settings.Linux.json): persistent indexes
+# in ~/.local/state/codebase-memory-mcp/cache, sockets under $XDG_RUNTIME_DIR.
+# Both are mapped read-write so jailed and unjailed sessions share one daemon.
 # ai-jail mounts its own /etc/hosts (localhost and its ai-sandbox hostname),
 # which drops openbao.local. bootstrap writes ~/.config/ai-jail/hosts with
 # those lines plus the host's openbao.local entry, mapped over it below.
@@ -48,6 +48,7 @@ ro_maps = [
 ]
 rw_maps = [
   "__HOME__/.pi",
+  "__RUNTIME_DIR__/codebase-memory-mcp",
   "__HOME__/.local/state/codebase-memory-mcp",
   "__HOME__/.local/share/ai-memory",
   "__HOME__/.local/share/uv",
@@ -66,7 +67,7 @@ env_pass = [
   "HERDR_PANE_ID",
   "PI_CLIPBOARD_OSC52",
   "CBM_CACHE_DIR=__HOME__/.local/state/codebase-memory-mcp/cache",
-  "CBM_RUNTIME_DIR=__HOME__/.local/state/codebase-memory-mcp/run",
+  "CBM_RUNTIME_DIR=__RUNTIME_DIR__/codebase-memory-mcp",
 ]
 ro_maps = [
   "__HOME__/.gitconfig",
@@ -105,6 +106,7 @@ rw_maps = [
   "__HOME__/.claude.json",
   "__HOME__/.claude-pessoal",
   "__HOME__/.codex",
+  "__RUNTIME_DIR__/codebase-memory-mcp",
   "__HOME__/.local/state/codebase-memory-mcp",
   "__HOME__/.local/share/ai-memory",
   "__HOME__/.local/share/uv",

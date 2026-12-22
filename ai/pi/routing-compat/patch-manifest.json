@@ -5,7 +5,7 @@
   },
   "vendor/pi-auto-model/src/pi/stream-proxy.ts": {
     "original_sha256": "2ce63f960fbbd9559c907096ec17bde1e3905c69f5bc1e25aab2da1c0085310c",
-    "patched_sha256": "af79bbb514ab0f6b988501642f7e4c69864746c4b736061360d860ffae738d58"
+    "patched_sha256": "717049998d63187fc826a6525311a4af872fb2dd5d025031fb879279efcbce3a"
   },
   "vendor/pi-auto-model/src/ui/commands.ts": {
     "original_sha256": "35923fb4244cdd9f60660d2a77b8dfd85b803874219ec6243d8281c348c305d4",

@@ -94,7 +94,8 @@ class PiJailTests(unittest.TestCase):
                         self.assertTrue((home / path).is_dir())
                         self.assertIn(str(home / path), pi["rw_maps"])
                     cbm = json.loads((ROOT / f"ai/claude/settings.{platform}.json").read_text()
-                                     .replace("__HOME__", str(home)))["env"]
+                                     .replace("__HOME__", str(home))
+                                     .replace("__RUNTIME_DIR__", env["XDG_RUNTIME_DIR"]))["env"]
                     for name in ("CBM_CACHE_DIR", "CBM_RUNTIME_DIR"):
                         self.assertIn(f"{name}={cbm[name]}", pi["env_pass"])
                     self.assertNotIn("__HOME__", rendered)

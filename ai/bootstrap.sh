@@ -53,7 +53,7 @@ ok "$OS/$ARCH, claude $(claude --version 2>/dev/null | awk '{print $1}')"
 
 # ── Claude Code settings ──────────────────────────────────────────────────────
 # Merges only the keys in settings.base.json, then settings.<OS>.json (with
-# __HOME__ substituted). Hooks are left alone: ai-memory and
+# __HOME__ and __RUNTIME_DIR__ substituted). Hooks are left alone: ai-memory and
 # codebase-memory-mcp write them with machine-specific paths.
 
 step "Claude Code settings"
@@ -75,7 +75,9 @@ def merge(dst, src):
 merged = json.loads(json.dumps(current))
 for path in layer_paths:
     if os.path.exists(path):
-        merge(merged, json.loads(open(path).read().replace("__HOME__", home)))
+        layer = (open(path).read().replace("__HOME__", home)
+                 .replace("__RUNTIME_DIR__", os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"))
+        merge(merged, json.loads(layer))
 if merged == current:
     print("  · settings.json already matches the settings layers")
 else:
@@ -277,18 +279,31 @@ fi
 # Every CBM process must see the same pair, or it silently starts a second
 # daemon: Claude gets it from settings.<OS>.json, shells from ~/.config/ai/env.sh,
 # VS Code from its mcp.json entry.
-CBM_ENV_JSON="$(sed -e "s|__HOME__|$HOME|g" "$AI_DIR/claude/settings.$OS.json")"
+CBM_ENV_JSON="$(sed -e "s|__HOME__|$HOME|g" -e "s|__RUNTIME_DIR__|${XDG_RUNTIME_DIR:-/run/user/$(id -u)}|g" "$AI_DIR/claude/settings.$OS.json")"
 CBM_CACHE_DIR="$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["env"]["CBM_CACHE_DIR"])' "$CBM_ENV_JSON")"
 CBM_RUNTIME_DIR="$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["env"]["CBM_RUNTIME_DIR"])' "$CBM_ENV_JSON")"
 mkdir -p "$CBM_CACHE_DIR" "$CBM_RUNTIME_DIR"
 chmod 700 "$(dirname "$CBM_CACHE_DIR")" "$CBM_CACHE_DIR" "$CBM_RUNTIME_DIR"
+
+if [ "$OS" = Linux ]; then
+  tmpfiles_dir="${XDG_CONFIG_HOME:-$HOME/.config}/user-tmpfiles.d"
+  mkdir -p "$tmpfiles_dir"
+  printf 'd %%t/codebase-memory-mcp 0700 - - -\n' > "$tmpfiles_dir/codebase-memory-mcp.conf"
+  if command -v systemd-tmpfiles &>/dev/null && systemctl --user show-environment &>/dev/null; then
+    systemctl --user enable systemd-tmpfiles-setup.service >/dev/null
+    systemd-tmpfiles --user --create "$tmpfiles_dir/codebase-memory-mcp.conf"
+    ok "CBM runtime directory will be recreated at user login"
+  else
+    warn "user systemd unavailable — source ~/.config/ai/env.sh before launching a jailed agent"
+  fi
+fi
 
 mkdir -p "$HOME/.config/ai"
 env_sh="$HOME/.config/ai/env.sh"
 # It also loads the worktree helpers (Worktree workflow below): zsh
 # only, because sync.sh sources this file from bash, and as an `if` so a false
 # test cannot trip that caller's `set -e`. Kept out of the PUBLIC ~/.zshrc.
-env_body="$(printf '# Written by ai/bootstrap.sh — shared codebase-memory-mcp daemon and index.\nexport CBM_CACHE_DIR="%s"\nexport CBM_RUNTIME_DIR="%s"\n# Worktree helpers (ai/shell/devenv.zsh), zsh only.\nif [ -n "${ZSH_VERSION:-}" ] && [ -f "$HOME/.config/zsh/devenv.zsh" ]; then . "$HOME/.config/zsh/devenv.zsh"; fi\n' "$CBM_CACHE_DIR" "$CBM_RUNTIME_DIR")"
+env_body="$(printf '# Written by ai/bootstrap.sh — shared codebase-memory-mcp daemon and index.\nexport CBM_CACHE_DIR="%s"\nexport CBM_RUNTIME_DIR="%s"\n(umask 077; mkdir -p "$CBM_RUNTIME_DIR")\n# Worktree helpers (ai/shell/devenv.zsh), zsh only.\nif [ -n "${ZSH_VERSION:-}" ] && [ -f "$HOME/.config/zsh/devenv.zsh" ]; then . "$HOME/.config/zsh/devenv.zsh"; fi\n' "$CBM_CACHE_DIR" "$CBM_RUNTIME_DIR")"
 if [ -f "$env_sh" ] && [ "$(cat "$env_sh")" = "$env_body" ]; then
   skip "$env_sh up to date"
 else
@@ -852,6 +867,7 @@ else
     mkdir -p "$HOME/Library/Application Support/fastmcp"
   else
     mkdir -p "$HOME/.local/share/fastmcp"
+    install -d -m 0700 "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/codebase-memory-mcp"
   fi
   claude_env="$HOME/.config/ai-jail/claude.env"
   env_line=""
@@ -864,7 +880,7 @@ template, home, env_line, ai_dir = sys.argv[1:5]
 out = []
 text = (open(template).read().replace("__HOME__", home).replace("__AI_DIR__", ai_dir)
         .replace("__DOTFILES__", os.path.dirname(ai_dir))
-        .replace("__RUNTIME_DIR__", os.environ.get("XDG_RUNTIME_DIR", ""))
+        .replace("__RUNTIME_DIR__", os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
         .replace("__ENV_FROM_FILE__", env_line))
 for line in text.splitlines():
     m = re.match(r'\s*"(/[^"]+)",\s*$', line)

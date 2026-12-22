@@ -86,6 +86,10 @@
  			for await (const event of guardStream(inner, plan.firstOutputTimeoutMs, controller, options?.signal)) {
  				if (event.type === "done" || event.type === "error") { terminal = event; break; }
  				if (isSubstantive(event) && !substantive) {
+@@ -469 +472,2 @@
+-			controller.abort();
++			// Stateful providers keep successful requests alive across tool-result delivery.
++			if (terminal?.type !== "done") controller.abort();
 --- a/vendor/pi-auto-model/src/ui/commands.ts
 +++ b/vendor/pi-auto-model/src/ui/commands.ts
 @@ -166,6 +166,10 @@

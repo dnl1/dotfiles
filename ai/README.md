@@ -62,7 +62,9 @@ opt-in in public clones (see [Auto-sync](#auto-sync)).
 
 Pi chooses skills from their descriptions; no separate router or model call is configured. `pi/AGENTS.md` distinguishes debugging from test-first work, visual design from module design, and accessibility from ordinary API work. The skill descriptions use English examples and explicit exclusions. Existing command names, profile keys and multilingual test fixtures keep their original spelling for compatibility and coverage. `frontend-design` loads from the existing official marketplace checkout, which also works on WSL without the Mac's symlink. Impeccable remains optional; machines without it use frontend-design.
 
-Run `node --test tests/pi-skills.test.mjs` to validate metadata and discovery with the installed Pi SDK. `pi/skill-routing-cases.json` contains 20 prompts and expected routes for manual checks after `/reload`; the offline tests do not measure model selection accuracy. Managed plugin and ai-memory descriptions are not rewritten. Changes to ordinary skills still require `/reload` in an active session.
+`security-audit` is Cloudflare's [security-audit-skill](https://github.com/cloudflare/security-audit-skill), copied unchanged with its MIT license. `claude/skills/security-audit/UPSTREAM.txt` records the commit and a content digest, and the tests fail if a file drifts from it. To update, replace every file with a reviewed upstream commit and refresh `UPSTREAM.txt`. A repository that keeps its own copy under `.agents/skills` loads both, and Pi keeps the first one it finds.
+
+Run `node --test tests/pi-skills.test.mjs` to validate metadata and discovery with the installed Pi SDK. `pi/skill-routing-cases.json` contains 21 prompts and expected routes for manual checks after `/reload`; the offline tests do not measure model selection accuracy. Managed plugin and ai-memory descriptions are not rewritten. Changes to ordinary skills still require `/reload` in an active session.
 
 ### ub-mode
 
@@ -247,6 +249,10 @@ flag does not restrict the identity itself.
 
 ## ai-jail
 
+The bootstrap skips an already installed ai-jail binary. Updating dotfiles or
+re-running the bootstrap does not upgrade it. Install a checksum-verified
+upstream release separately, then check `ai-jail --version`.
+
 `ai-jail claude` runs Claude with the project directory writable, network on,
 gh + ssh available, and the rest of `$HOME` hidden (see the header of
 `ai-jail/<OS>.toml` for the exact list). Accident prevention, not a security
@@ -293,18 +299,23 @@ boundary — it is what makes `--dangerously-skip-permissions` tolerable.
   `CLAUDE_CODE_OAUTH_TOKEN=<token>` in `~/.config/ai-jail/claude.env`
   (`chmod 600`), re-run the bootstrap — it adds `env_from_file` to `~/.ai-jail`.
   Linux keeps the token in `~/.claude/.credentials.json`, which the jail mounts.
-- **codebase-memory-mcp is shared with the jail.** Its index cache and daemon
-  rendezvous are relocated (`CBM_CACHE_DIR` / `CBM_RUNTIME_DIR` in
-  `claude/settings.<OS>.json`) to `/opt/homebrew/var/codebase-memory-mcp` on
-  macOS and `~/.local/state/codebase-memory-mcp` on Linux, and that directory is
-  mapped read-write. The defaults could not work: CBM opens every directory from
-  `/` down to its socket, and the jail denies opening `/private` on macOS and
-  replaces `/tmp` on Linux. Every CBM process must see the same pair or it starts
-  a second daemon: Claude reads it from `settings.json`, jailed Pi from its
-  preset's `env_pass`, shells from `~/.config/ai/env.sh` (sourced by `~/.zshrc`),
-  and VS Code from its `mcp.json`. VS Code launched from the Dock does not get
-  it for its Copilot hooks. Launch it with `code` from a terminal. After moving,
-  re-index each repo once.
+- **codebase-memory-mcp is shared with the jail.** `CBM_CACHE_DIR` and
+  `CBM_RUNTIME_DIR` come from `claude/settings.<OS>.json`. Linux keeps indexes
+  in `~/.local/state/codebase-memory-mcp/cache` and sockets in
+  `$XDG_RUNTIME_DIR/codebase-memory-mcp` (normally
+  `/run/user/$(id -u)/codebase-memory-mcp`). User tmpfiles recreates the socket
+  directory at login; `~/.config/ai/env.sh` also creates it for shell launches.
+  Keeping sockets on tmpfs avoids stale identity markers after a WSL disk
+  device change ([CBM #2931](https://github.com/DeusData/codebase-memory-mcp/issues/2931)).
+  On macOS, both remain under `/opt/homebrew/var/codebase-memory-mcp`.
+  The jail maps only the CBM runtime directory, never all of `XDG_RUNTIME_DIR`.
+  CBM opens every directory from `/` down to its socket; the jail denies
+  opening `/private` on macOS and gives Linux a private `/run` and `/tmp`.
+  Every client must see the same cache and runtime pair: Claude reads
+  `settings.json`, jailed Pi uses its preset's `env_pass`, shells source
+  `~/.config/ai/env.sh`, and VS Code reads its `mcp.json`. Launch VS Code
+  with `code` from a terminal so its Copilot hooks get the environment too.
+  Moving only the runtime does not require re-indexing.
 - Browser MCPs (Playwright, Chrome DevTools) start in the jail; driving a real
   browser from there is untested.
 - To keep local edits to `~/.ai-jail`, delete its first line; the bootstrap
@@ -319,7 +330,10 @@ with `DOTFILES_AUTO_SYNC=1 ./ai/bootstrap.sh`.
 
 When enabled, a LaunchAgent (`com.dnl1.dotfiles-sync`) on macOS or a systemd
 user timer (`dotfiles-sync.timer`) on Linux checks every 15 minutes. The script
-can also run by hand. Each run fetches the default branch and:
+can also run by hand. It has no `--check` or `--dry-run` mode; unknown options
+do not prevent it from fetching, merging or running the bootstrap.
+
+Each run fetches the default branch and:
 
 - **Nothing new** → exits silently, writes nothing. Being only *ahead* of origin
   (committed, not pushed yet) counts as nothing new.
