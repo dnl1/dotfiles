@@ -65,6 +65,7 @@ terminal_passthrough = true
 env_pass = [
   "PI_JAILED=1",
   "HERDR_PANE_ID",
+  "REX_BLOCK",
   "PI_CLIPBOARD_OSC52",
   "CBM_CACHE_DIR=__HOME__/.local/state/codebase-memory-mcp/cache",
   "CBM_RUNTIME_DIR=__RUNTIME_DIR__/codebase-memory-mcp",

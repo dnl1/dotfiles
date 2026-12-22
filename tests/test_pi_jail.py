@@ -42,6 +42,7 @@ class PiJailTests(unittest.TestCase):
                 self.assertTrue(config["terminal_passthrough"])
                 self.assertTrue(config["no_status_bar"])
                 self.assertIn("HERDR_PANE_ID", config["env_pass"])
+                self.assertIn("REX_BLOCK", config["env_pass"])
                 self.assertIn("PI_CLIPBOARD_OSC52", config["env_pass"])
                 self.assertIn("PI_JAILED=1", config["env_pass"])
                 self.assertFalse(config.get("inherit_env", False))
@@ -150,6 +151,7 @@ for file in .pi/agent/auth.json .claude/.credentials.json .claude.json .claude-p
 done
 claude --version
 test "$HERDR_PANE_ID" = qa-pane
+test "$REX_BLOCK" = qa-block
 test "$PI_CLIPBOARD_OSC52" = 0
 test "$PI_JAILED" = 1
 printf '\\033[?1049h\\033[?1000h\\033[?1006h'
@@ -159,7 +161,7 @@ printf '\\033[?1049l'
 """)
             probe.chmod(0o755)
             env = {"HOME": str(home), "PATH": f"{home}/.local/bin:/usr/bin:/bin", "TERM": "xterm-256color",
-                   "HERDR_PANE_ID": "qa-pane", "PI_CLIPBOARD_OSC52": "0", "AI_DIR": str(ai), "OS": "Linux",
+                   "HERDR_PANE_ID": "qa-pane", "REX_BLOCK": "qa-block", "PI_CLIPBOARD_OSC52": "0", "AI_DIR": str(ai), "OS": "Linux",
                    "env_line": ""}
             rendered = subprocess.run(["bash", "-c", RENDER], env=env, capture_output=True,
                                       text=True, check=True, timeout=10).stdout

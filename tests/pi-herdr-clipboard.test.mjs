@@ -16,14 +16,20 @@ test("inside a herdr pane, pi also copies through OSC 52", (t) => {
   assert.equal(process.env.PI_CLIPBOARD_OSC52, "1");
 });
 
-test("outside herdr nothing changes", (t) => {
-  withEnv(t, { HERDR_PANE_ID: undefined, PI_CLIPBOARD_OSC52: undefined });
+test("inside a Rex terminal, pi also copies through OSC 52", (t) => {
+  withEnv(t, { HERDR_PANE_ID: undefined, REX_BLOCK: "block-1", PI_CLIPBOARD_OSC52: undefined });
+  herdrClipboard({});
+  assert.equal(process.env.PI_CLIPBOARD_OSC52, "1");
+});
+
+test("outside herdr and Rex nothing changes", (t) => {
+  withEnv(t, { HERDR_PANE_ID: undefined, REX_BLOCK: undefined, PI_CLIPBOARD_OSC52: undefined });
   herdrClipboard({});
   assert.equal(process.env.PI_CLIPBOARD_OSC52, undefined);
 });
 
 test("an explicit choice is kept", (t) => {
-  withEnv(t, { HERDR_PANE_ID: "pane-1", PI_CLIPBOARD_OSC52: "0" });
+  withEnv(t, { HERDR_PANE_ID: "pane-1", REX_BLOCK: "block-1", PI_CLIPBOARD_OSC52: "0" });
   herdrClipboard({});
   assert.equal(process.env.PI_CLIPBOARD_OSC52, "0");
 });
