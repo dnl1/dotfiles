@@ -86,10 +86,16 @@
  			for await (const event of guardStream(inner, plan.firstOutputTimeoutMs, controller, options?.signal)) {
  				if (event.type === "done" || event.type === "error") { terminal = event; break; }
  				if (isSubstantive(event) && !substantive) {
-@@ -469 +472,2 @@
+@@ -466,7 +469,8 @@
+ 		} catch (error) {
+ 			terminal = { type: "error", reason: options?.signal?.aborted ? "aborted" : "error", error: makeErrorMessage(extractErrorText(error)) };
+ 		} finally {
 -			controller.abort();
 +			// Stateful providers keep successful requests alive across tool-result delivery.
 +			if (terminal?.type !== "done") controller.abort();
+ 			if (probing) deps.circuits.releaseProbe(target.id);
+ 		}
+ 		const success = terminal?.type === "done";
 --- a/vendor/pi-auto-model/src/ui/commands.ts
 +++ b/vendor/pi-auto-model/src/ui/commands.ts
 @@ -166,6 +166,10 @@
