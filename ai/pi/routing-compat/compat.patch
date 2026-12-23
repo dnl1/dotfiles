@@ -86,7 +86,7 @@
  			for await (const event of guardStream(inner, plan.firstOutputTimeoutMs, controller, options?.signal)) {
  				if (event.type === "done" || event.type === "error") { terminal = event; break; }
  				if (isSubstantive(event) && !substantive) {
-@@ -466,7 +469,8 @@
+@@ -466,11 +469,17 @@
  		} catch (error) {
  			terminal = { type: "error", reason: options?.signal?.aborted ? "aborted" : "error", error: makeErrorMessage(extractErrorText(error)) };
  		} finally {
@@ -96,6 +96,16 @@
  			if (probing) deps.circuits.releaseProbe(target.id);
  		}
  		const success = terminal?.type === "done";
+-		const aborted = options?.signal?.aborted || (terminal?.type === "error" && terminal.reason === "aborted");
++		const aborted = Boolean(options?.signal?.aborted);
++		// Providers can abort their own streams without cancelling the request.
++		if (!aborted && terminal?.type === "error" &&
++			(terminal.reason === "aborted" || terminal.error.stopReason === "aborted")) {
++			terminal = { ...terminal, reason: "error", error: { ...terminal.error, stopReason: "error" } };
++		}
+ 		const timedOut = options?.signal?.aborted && options.signal.reason?.name === "TimeoutError";
+ 		lastErrorText = terminal?.type === "error" ? extractErrorText(terminal) : "Provider stream ended without a completion event.";
+ 		const status = responseStatus >= 400 ? responseStatus : success ? responseStatus || 200 : 503;
 --- a/vendor/pi-auto-model/src/ui/commands.ts
 +++ b/vendor/pi-auto-model/src/ui/commands.ts
 @@ -166,6 +166,10 @@

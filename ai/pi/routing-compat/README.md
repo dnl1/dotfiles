@@ -4,7 +4,7 @@ The dotfiles bootstrap builds `~/.pi/agent/packages/pi-routing-compat` from the 
 
 ## Runtime
 
-Pi 1.4.0 or later is required. The bootstrap updates older Pi installs before preparing the package. It installs the pinned npm packages, verifies the ten upstream file hashes, applies `compat.patch`, verifies the patched hashes, then activates the settings layer. A failed build leaves the previous compatibility package in place. A changed build backs it up under `~/.pi/agent/backups/`.
+Pi 1.4.0 or later is required. The bootstrap updates older Pi installs before preparing the package. It installs the pinned npm packages, verifies the upstream file hashes, applies `compat.patch` and `capacity.patch`, verifies the patched hashes, then activates the settings layer. A failed build leaves the previous compatibility package in place. A changed build backs it up under `~/.pi/agent/backups/`.
 
 Only the compatibility package registers Codex and automatic routing. The npm originals stay installed with `extensions: []`. Runtime dependencies and Pi peers use relative links created on each machine; no Mac paths are copied to WSL. The upstream licenses remain in the generated package.
 
@@ -13,6 +13,8 @@ The patch preserves target-compatible reasoning and binds each routed request to
 Existing encrypted checkpoints retain their replay validation. Billion-context can change the outgoing history, so an old checkpoint may still produce `expected-pi-replay-mismatch`. Preserve that session and start a new one after restarting Pi. Do not disable replay validation or discard the checkpoint to force an old session through. Pi records system prompt updates, including MCP changes, and legacy replay checks those updates in their original positions.
 
 Successful provider responses are not aborted during router cleanup. Claude Bridge keeps its query open after `toolUse` to receive the tool result; aborting it there causes `Operation aborted` on continuation. Explicit cancellation, request deadlines, first-output timeouts and failed-attempt cleanup still abort the provider.
+
+A provider's aborted stream does not cancel the request while the parent signal is active. Before output, normal failover rules can select the next configured model. After text or tool output, the router reports an error without replaying the request. Exhausted candidates also produce an error instead of a user-cancelled result.
 
 After applying changes, restart Pi. Existing session files are not rewritten or deleted. If a session still fails replay validation, preserve it and start a new session; never bypass the parity check.
 
