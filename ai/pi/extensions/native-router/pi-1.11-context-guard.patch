@@ -1,0 +1,15 @@
+--- a/dist/core/agent-session.js
++++ b/dist/core/agent-session.js
+@@ -581,7 +581,11 @@
+             // the projection.
+             if (this._exceedsCompactionThreshold(route.model, projection)) {
+                 await this._runAutoCompaction("threshold", false);
+-                ({ previous, context } = await prepare());
++                ({ previous, context, projection } = await prepare());
++                signal?.throwIfAborted();
++                if (this._exceedsCompactionThreshold(route.model, projection)) {
++                    throw new Error("Auto-compaction did not reduce the request below the routed model's safety budget. Run /compact or reduce the prompt before retrying.");
++                }
+             }
+             return { ...previous, context, model: route.model, thinkingLevel: route.thinkingLevel };
+         };

@@ -116,6 +116,31 @@ test("auto refreshes the account when a provider stream fails over", async (t) =
 	assert.match(h.statuses.at(-1)!, /OpenAI\/Codex/);
 });
 
+test("the native pilot identifies the account of the model it routed to", async (t) => {
+	const h = harness(t);
+	h.ctx.model = { provider: "pi-native-router", id: "pilot", api: "pi-virtual" };
+	h.ctx.sessionManager.getBranch = () => [];
+	await h.start();
+	assert.match(h.statuses.at(-1)!, /^Account: Pilot: waiting for a route$/);
+	await h.handlers.get("provider_stream_event")({ provider: "pi-native-router", model: "pilot" }, h.ctx);
+	assert.match(h.statuses.at(-1)!, /^Account: Pilot: waiting for a route$/);
+	await h.handlers.get("provider_stream_event")({ provider: "claude-bridge", model: "claude-opus-5-5" }, h.ctx);
+	assert.match(h.statuses.at(-1)!, /trabalho.*work@example.test.*Team/);
+	await h.handlers.get("message_start")({ message: { role: "assistant", provider: "openai-codex", model: "gpt-6.1-sol" } }, h.ctx);
+	assert.match(h.statuses.at(-1)!, /OpenAI\/Codex/);
+});
+
+test("a virtual model listed under a physical provider follows routes back to that provider", async (t) => {
+	const h = harness(t);
+	h.ctx.model = { provider: "claude-bridge", id: "router", api: "pi-virtual" };
+	h.ctx.sessionManager.getBranch = () => [];
+	await h.start();
+	await h.handlers.get("provider_stream_event")({ provider: "openai-codex", model: "gpt-6.1-sol" }, h.ctx);
+	assert.match(h.statuses.at(-1)!, /OpenAI\/Codex/);
+	await h.handlers.get("provider_stream_event")({ provider: "claude-bridge", model: "claude-opus-5-5" }, h.ctx);
+	assert.match(h.statuses.at(-1)!, /trabalho.*work@example.test.*Team/);
+});
+
 test("the bridge footer identifies the work account", async (t) => {
 	const h = harness(t);
 	h.ctx.model = { provider: "claude-bridge", id: "claude-opus-5-5" };

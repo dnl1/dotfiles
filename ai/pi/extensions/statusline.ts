@@ -10,7 +10,7 @@
 import { basename, dirname, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
-import { AUTO_PROVIDER, AUTO_STATUS, compactAutoStatus, latestRoute, selectedRoute, type Route } from "../lib/model-status.ts";
+import { AUTO_STATUS, compactAutoStatus, latestRoute, routerLabel, selectedRoute, waitingForRoute, type Route } from "../lib/model-status.ts";
 
 const RATE_LIMIT_PREFIX = "anthropic-ratelimit-unified-";
 const REFRESH_MS = 30_000;
@@ -36,7 +36,8 @@ export default function (pi: ExtensionAPI) {
 	let observedRoute: Route | undefined;
 
 	function observeRoute(ctx: ExtensionContext, route: Route) {
-		if (ctx.model?.provider !== AUTO_PROVIDER || route.provider === AUTO_PROVIDER || !route.id) return;
+		const selected = ctx.model;
+		if (!routerLabel(selected) || !route.id || (route.provider === selected!.provider && route.id === selected!.id)) return;
 		const sameModel = observedRoute?.provider === route.provider && observedRoute.id === route.id;
 		const thinkingLevel = route.thinkingLevel ?? (sameModel ? observedRoute?.thinkingLevel : undefined);
 		if (sameModel && observedRoute?.thinkingLevel === thinkingLevel) return;
@@ -179,9 +180,10 @@ function renderTop(
 	observedRoute?: Route,
 ): string {
 	// A stream can fail over without changing the virtual model or its planned route status.
-	const route = ctx.model?.provider === AUTO_PROVIDER && observedRoute ? observedRoute : selectedRoute(ctx, autoStatus);
-	const model = ctx.model?.provider === AUTO_PROVIDER
-		? route ? `${route.id} (auto)` : "Auto: waiting for a route"
+	const router = routerLabel(ctx.model);
+	const route = router && observedRoute ? observedRoute : selectedRoute(ctx, autoStatus);
+	const model = router
+		? route ? `${route.id} (${router})` : waitingForRoute(router)
 		: ctx.model?.name || ctx.model?.id || "Unknown Model";
 	const percent = ctx.getContextUsage()?.percent;
 	const usage = percent == null ? "?" : `${Math.round(percent)}%`;
@@ -199,7 +201,7 @@ function renderTop(
 	if (process.env.PI_JAILED === "1" || process.env.PS1?.startsWith("(jail) ")) {
 		parts.unshift(theme.fg("accent", "🔒 jailed"));
 	}
-	if (ctx.model?.reasoning || ctx.model?.provider === AUTO_PROVIDER) parts.push(`💪 ${route?.thinkingLevel ?? thinkingLevel}`);
+	if (ctx.model?.reasoning || router) parts.push(`💪 ${route?.thinkingLevel ?? thinkingLevel}`);
 	parts.push(`🧠 ${usage}`, `💰 ${cost}`, `⏱️ ${rl}`);
 	return parts.join(" | ");
 }

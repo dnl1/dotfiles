@@ -8,7 +8,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOTSTRAP = (ROOT / 'ai/bootstrap.sh').read_text()
-LINK_BLOCK = 'link_pi() {' + BOOTSTRAP.split('\nlink_pi() {', 1)[1].split('\n# pi would also install', 1)[0]
+DIRECTORY_LOOP = 'for src in "$AI_DIR"/pi/extensions/*/; do\n' + BOOTSTRAP.split('\nfor src in "$AI_DIR"/pi/extensions/*/; do\n', 1)[1].split('\ndone', 1)[0] + '\ndone\n'
+LINK_BLOCK = 'link_pi() {' + BOOTSTRAP.split('\nlink_pi() {', 1)[1].split('\n# pi would also install', 1)[0] + '\n' + DIRECTORY_LOOP
 
 
 class PiResourceTests(unittest.TestCase):
@@ -82,6 +83,18 @@ class PiResourceTests(unittest.TestCase):
         self.assertTrue(backup.is_symlink())
         self.assertEqual(os.readlink(backup), 'missing-instructions.md')
         self.assertEqual(old.resolve(), self.ai / 'pi/AGENTS.md')
+
+    def test_directory_links_wait_for_safety_patch_validation(self):
+        start = BOOTSTRAP.index('python3 "$AI_DIR/pi/apply-native-router.py"')
+        end = BOOTSTRAP.index('\nif [ -f "$PI_DIR/extensions/rtk.ts"', start)
+        result = subprocess.run(
+            ['bash', '-euo', 'pipefail', '-c',
+             'python3() { return 1; }; link_pi() { touch "$PI_DIR/linked-too-early"; };\n' + BOOTSTRAP[start:end]],
+            env={**os.environ, 'AI_DIR': str(self.ai), 'PI_DIR': str(self.agent)},
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.agent / 'linked-too-early').exists())
 
     def test_optional_resource_directories_can_be_absent(self):
         for name in ['prompts', 'agents', 'extensions/subagent']:

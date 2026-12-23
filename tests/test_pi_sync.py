@@ -107,7 +107,7 @@ if sys.argv[1] == '--version':
 else:
     (root / 'updated').write_text('yes')
     if (root / 'fail').exists(): sys.exit(1)
-    (root / 'version').write_text('1.4.0')
+    (root / 'version').write_text('1.11.0')
 ''')
             cli.chmod(0o755)
             if fail:
@@ -116,13 +116,13 @@ else:
             return result.returncode, (root / 'updated').exists()
 
     def test_current_pi_is_not_updated(self):
-        self.assertEqual(self.run_version('1.4.0'), (0, False))
+        self.assertEqual(self.run_version('1.11.0'), (0, False))
 
     def test_old_pi_is_updated_before_package_activation(self):
-        self.assertEqual(self.run_version('1.3.0'), (0, True))
+        self.assertEqual(self.run_version('1.10.0'), (0, True))
 
     def test_failed_pi_update_stops_bootstrap(self):
-        code, called = self.run_version('1.3.0', fail=True)
+        code, called = self.run_version('1.10.0', fail=True)
         self.assertNotEqual(code, 0)
         self.assertTrue(called)
 

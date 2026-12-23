@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { ACCOUNT_CHANGED, OVERRIDES, activeProfile, clean, identify as identifyAccount, profiles, restoreDirectory, type Profile, type Account } from "../lib/claude-accounts.ts";
 
-import { AUTO_PROVIDER, latestRoute } from "../lib/model-status.ts";
+import { latestRoute, routerLabel, waitingForRoute } from "../lib/model-status.ts";
 
 const STATUS = "00-active-account";
 const REFRESH_MS = 60_000;
@@ -36,10 +36,10 @@ export default function (pi: ExtensionAPI) {
 	async function refresh(ctx: ExtensionContext, force = false) {
 		if (!ctx.hasUI) return;
 		const epoch = generation;
-		const provider = ctx.model?.provider === AUTO_PROVIDER
-			? routedProvider ?? latestRoute(ctx)?.provider : ctx.model?.provider;
+		const router = routerLabel(ctx.model);
+		const provider = router ? routedProvider ?? latestRoute(ctx)?.provider : ctx.model?.provider;
 		if (provider !== "claude-bridge") {
-			const name = provider === "openai-codex" ? "OpenAI/Codex (no Claude)" : provider === "anthropic" ? "Direct Anthropic (outside the bridge)" : clean(provider) || (ctx.model?.provider === AUTO_PROVIDER ? "Auto: waiting for a route" : "no model");
+			const name = provider === "openai-codex" ? "OpenAI/Codex (no Claude)" : provider === "anthropic" ? "Direct Anthropic (outside the bridge)" : clean(provider) || (router ? waitingForRoute(router) : "no model");
 			ctx.ui.setStatus(STATUS, `Account: ${name}`);
 			return;
 		}
@@ -71,14 +71,14 @@ export default function (pi: ExtensionAPI) {
 		await refresh(ctx, true);
 	});
 	pi.on("provider_stream_event", async (event, ctx) => {
-		if (ctx.model?.provider !== AUTO_PROVIDER || event.provider === AUTO_PROVIDER || routedProvider === event.provider) return;
+		if (!routerLabel(ctx.model) || (event.provider === ctx.model!.provider && event.model === ctx.model!.id) || routedProvider === event.provider) return;
 		routedProvider = event.provider;
 		generation++;
 		current = ctx;
 		await refresh(ctx);
 	});
 	pi.on("message_start", async (event, ctx) => {
-		if (ctx.model?.provider !== AUTO_PROVIDER || event.message.role !== "assistant" || event.message.provider === AUTO_PROVIDER || routedProvider === event.message.provider) return;
+		if (!routerLabel(ctx.model) || event.message.role !== "assistant" || (event.message.provider === ctx.model!.provider && event.message.model === ctx.model!.id) || routedProvider === event.message.provider) return;
 		routedProvider = event.message.provider;
 		generation++;
 		current = ctx;

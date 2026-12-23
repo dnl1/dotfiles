@@ -17,6 +17,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const claude = { provider: "claude-bridge", id: "claude-opus-5-5", name: "Claude Opus" };
 const codex = { provider: "openai-codex", id: "gpt-6.1-sol", name: "GPT Sol" };
 const auto = { provider: "pi-auto-model", id: "auto", name: "Pi Auto Model" };
+const pilot = { provider: "pi-native-router", id: "pilot", name: "Native Router Pilot (Jev)" };
 const planned = `Auto ON · ${claude.provider}/${claude.id} · balanced · general · ${claude.provider}/${claude.id}`;
 
 async function harness(t, initial = auto) {
@@ -40,6 +41,8 @@ async function harness(t, initial = auto) {
     models: [{ ...model, reasoning: true, input: ["text"], contextWindow: 200_000, maxTokens: 8192,
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }],
   });
+  runtime.registerVirtualModel({ ...pilot, thinkingLevels: ["low", "high"],
+    route: (request) => ({ model: runtime.getModel(claude.provider, claude.id), thinkingLevel: request.thinkingLevel }) });
   const settings = SettingsManager.inMemory({ retry: { enabled: false }, compaction: { enabled: false } });
   const resources = new DefaultResourceLoader({
     cwd: dir, agentDir: dir, settingsManager: settings,
@@ -201,6 +204,42 @@ test("the real Pi loop and reload retain the physical response instead of the pl
   assert.match(h.render()[0], /gpt-6\.1-sol \(auto\).*💪 high/);
   await h.emit("session_start", { reason: "reload" });
   assert.match(h.render()[0], /gpt-6\.1-sol \(auto\).*💪 high/);
+});
+
+test("the native pilot shows the physical model it routed to, labelled (pilot)", async (t) => {
+  const h = await harness(t, pilot);
+  assert.match(h.render()[0], /^🤖 Pilot: waiting for a route \|/);
+  await h.emit("provider_stream_event", { provider: claude.provider, model: claude.id, api: "anthropic-messages", data: {} });
+  assert.match(h.render()[0], /^🤖 claude-opus-5-5 \(pilot\) \|/);
+  await h.emit("message_start", { message: { role: "assistant", provider: pilot.provider, model: pilot.id, api: "pi-virtual" } });
+  assert.match(h.render()[0], /claude-opus-5-5 \(pilot\)/);
+  await h.select(claude);
+  assert.match(h.render()[0], /^🤖 Claude Opus \|/);
+});
+
+test("the real Pi loop keeps the pilot's physical route and thinking after reload", async (t) => {
+  const h = await harness(t, pilot);
+  h.session.setThinkingLevel("high");
+  h.session.agent.streamFunction = (model) => {
+    const stream = new AssistantMessageEventStream();
+    const message = {
+      role: "assistant", provider: model.provider, model: model.id, api: model.api,
+      timestamp: Date.now(), content: [{ type: "text", text: "OK" }], stopReason: "stop",
+      usage: { input: 5, output: 2, cacheRead: 0, cacheWrite: 0, totalTokens: 7,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+    };
+    queueMicrotask(() => {
+      stream.push({ type: "start", partial: message });
+      stream.push({ type: "done", reason: "stop", message });
+      stream.end(message);
+    });
+    return stream;
+  };
+  await h.session.prompt("offline synthetic pilot test");
+  assert.equal(h.session.model.provider, pilot.provider);
+  assert.match(h.render()[0], /claude-opus-5-5 \(pilot\).*💪 high/);
+  await h.emit("session_start", { reason: "reload" });
+  assert.match(h.render()[0], /claude-opus-5-5 \(pilot\).*💪 high/);
 });
 
 test("wrapper and unrelated messages do not replace the physical auto route", async (t) => {

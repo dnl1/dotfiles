@@ -1,0 +1,16 @@
+{
+  "pi": {
+    "version": "1.11.0",
+    "path": "dist/core/agent-session.js",
+    "patch": "pi-1.11-context-guard.patch",
+    "original_sha256": "42588b99d34df4d394907941e724936febcbd54d71eb63d3518c05bbfba545ec",
+    "patched_sha256": "b27d8251418bd73cdca618997180270b986598b143a1bd346d52f8bca9b3f63b"
+  },
+  "bridge": {
+    "version": "0.9.3",
+    "path": "src/transcript.ts",
+    "patch": "claude-bridge-model-section.patch",
+    "original_sha256": "c6cafa9ce6f9a33ce5eb9eb445bd239564136a744d468b529d24dd8bc3b25a3e",
+    "patched_sha256": "744157213bae0e1c7fe744d3aa458ca6f140cc0497bf8aa61da3419d5243719b"
+  }
+}

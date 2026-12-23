@@ -527,10 +527,6 @@ for src in "$AI_DIR"/pi/extensions/*.ts; do
   [ -f "$src" ] || continue
   link_pi "extensions/$(basename "$src")"
 done
-for src in "$AI_DIR"/pi/extensions/*/; do
-  [ -f "$src/index.ts" ] || continue
-  link_pi "extensions/$(basename "$src")"
-done
 for src in "$AI_DIR"/pi/prompts/*.md "$AI_DIR"/pi/agents/*.md; do
   [ -f "$src" ] || continue
   link_pi "${src#"$AI_DIR/pi/"}"
@@ -572,7 +568,12 @@ done
 
 # Activate the package filters only after the pinned compatibility build succeeds.
 python3 "$AI_DIR/pi/routing-compat/install.py" "$PI_DIR"
+python3 "$AI_DIR/pi/apply-native-router.py" "$PI_DIR"
 python3 "$AI_DIR/pi/apply-settings.py" "$PI_DIR" "$AI_DIR/pi"
+for src in "$AI_DIR"/pi/extensions/*/; do
+  [ -f "$src/index.ts" ] || continue
+  link_pi "extensions/$(basename "$src")"
+done
 
 if [ -f "$PI_DIR/extensions/rtk.ts" ]; then
   skip "rtk extension present"
