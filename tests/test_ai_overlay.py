@@ -17,6 +17,7 @@ CREDENTIALS = BOOTSTRAP.split('step "MCP credentials"\n', 1)[1].split('# ── 
 SKILLS = BOOTSTRAP.split('# Global skills', 1)[1].split('# ── ai-memory', 1)[0]
 SKILLS = SKILLS[SKILLS.index('for src in '):]
 HERDR = BOOTSTRAP.split('step "herdr, lazygit and gh-dash"\n', 1)[1].split('# lazygit reads', 1)[0]
+WORKTREES = BOOTSTRAP.split('step "Worktree workflow"\n', 1)[1].split('# .ai-memory.toml', 1)[0]
 
 
 class OverlayTests(unittest.TestCase):
@@ -96,6 +97,34 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual((installed / "SKILL.md").read_text(), "# Updated example\n")
         self.assertEqual((installed / "new.md").read_text(), "New reference\n")
         self.assertFalse((installed / "old.md").exists())
+
+    def worktree_fixture(self):
+        (self.ai / "shell").mkdir()
+        (self.ai / "shell/devenv.zsh").write_text("# Public worktree setup\n")
+        (self.ai / "bin").mkdir()
+        (self.ai / "bin/git-to-bare-container").write_text("#!/bin/sh\nexit 0\n")
+
+    def test_public_worktree_setup_without_private_credentials_helper(self):
+        self.worktree_fixture()
+        installed = self.home / ".config/zsh/devenv.d/dbcreds.zsh"
+        installed.parent.mkdir(parents=True)
+        installed.write_text("# Existing machine-local helper\n")
+
+        self.shell(WORKTREES)
+
+        self.assertEqual(installed.read_text(), "# Existing machine-local helper\n")
+        self.assertTrue((self.home / ".local/bin/git-to-bare-container").is_file())
+        self.assertTrue((self.home / ".config/zsh/devenv.zsh").is_file())
+
+    def test_private_worktree_setup_installs_credentials_helper_when_present(self):
+        self.worktree_fixture()
+        (self.ai / "shell/dbcreds.zsh").write_text("# Private helper fixture\n")
+
+        self.shell(WORKTREES)
+
+        installed = self.home / ".config/zsh/devenv.d/dbcreds.zsh"
+        self.assertEqual(installed.read_text(), "# Private helper fixture\n")
+        self.assertEqual(installed.stat().st_mode & 0o777, 0o644)
 
     def test_public_credentials_without_work_overlay(self):
         self.shell(CREDENTIALS)

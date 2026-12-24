@@ -69,11 +69,12 @@ class PublicSyncTests(unittest.TestCase):
         return self.command("git", "--git-dir", str(self.remote), "rev-parse", "main").stdout
 
     def test_snapshot_excludes_work_private_tests_untracked_and_uncommitted_content(self):
-        private_tests = ("tests/test_credential_instructions.py",)
+        private_tests = ("tests/test_credential_instructions.py", "tests/test_withdb.py")
         for path in private_tests:
             self.put(path, "internal-only-marker\n")
         self.put("tests/test_public_feature.py", "# Public regression fixture\n")
-        self.put("tests/test_withdb.py", "# Public credential helper checks\n")
+        self.put("ai/shell/dbcreds.zsh", "internal-only-marker\n")
+        self.put("openbao/openbao-access", "internal-only-marker\n")
         self.put("ai/work/skills/work-example/SKILL.md", "internal-only-marker\n")
         self.put("ai/work/skills/work-example/references/workflow.md", "internal-only-marker\n")
         self.commit(self.private)
@@ -85,7 +86,8 @@ class PublicSyncTests(unittest.TestCase):
         for path in private_tests:
             self.assertFalse((self.public / path).exists())
         self.assertTrue((self.public / "tests/test_public_feature.py").is_file())
-        self.assertTrue((self.public / "tests/test_withdb.py").is_file())
+        self.assertFalse((self.public / "ai/shell/dbcreds.zsh").exists())
+        self.assertFalse((self.public / "openbao").exists())
         self.assertFalse((self.public / "ai/private-untracked.txt").exists())
         self.assertEqual((self.public / "ai/pi/settings.base.json").read_text(), "{}\n")
         self.assertTrue((self.public / ".tmux.conf").exists())
@@ -97,6 +99,28 @@ class PublicSyncTests(unittest.TestCase):
         email = self.command("git", "-C", str(self.public), "log", "-1", "--format=%ae %ce").stdout
         self.assertEqual(email.strip(), "dnl1@users.noreply.github.com dnl1@users.noreply.github.com")
         self.assertEqual(self.command("git", "-C", str(self.public), "config", "--get", "remote.origin.url").stdout.strip(), PUBLIC_URL)
+
+    def test_previously_published_private_helpers_are_removed(self):
+        private_paths = ("ai/shell/dbcreds.zsh", "tests/test_withdb.py")
+        self.command("git", "clone", "-q", PUBLIC_URL, str(self.public))
+        for path in private_paths:
+            published = self.public / path
+            published.parent.mkdir(parents=True, exist_ok=True)
+            published.write_text("Legacy credential helper\n")
+            self.put(path, "internal-only-marker\n")
+        self.commit(self.public)
+        self.command("git", "-C", str(self.public), "push", "-q", "origin", "main")
+        self.commit(self.private)
+
+        self.sync()
+
+        published_paths = self.command("git", "--git-dir", str(self.remote),
+                                       "ls-tree", "-r", "--name-only", "main").stdout.splitlines()
+        for path in private_paths:
+            self.assertNotIn(path, published_paths)
+            self.assertFalse((self.public / path).exists())
+        self.assertEqual((self.public / "README.md").read_text(), "New public version\n")
+        self.assertEqual((self.public / "ai/pi/settings.base.json").read_text(), "{}\n")
 
     def test_public_commit_ignores_private_messages_and_inherited_identity(self):
         self.command("git", "-C", str(self.private), "-c", "user.name=Private User",
